@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ru">
+<meta name="robots" content="noindex, nofollow">
+  <meta charset="UTF-8">
+  <title>Конструктор учебных планов</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="toolbar">
+    <div class="toolbar-group">
+      <button id="btn-undo" class="btn btn-outline" title="Ctrl+Z">↩ Отменить</button>
+      <input type="text" id="plan-title" class="plan-title-input" value="Новый учебный план">
+      <button id="btn-add-discipline" class="btn btn-primary">+ Дисциплина</button>
+    </div>
+
+    <div class="toolbar-group">
+      <label class="toolbar-label">Блок:
+        <select id="filter-block" class="toolbar-select">
+          <option value="ALL">Все блоки</option>
+          <option value="Б1.О">Б1.О (Обязательная)</option>
+          <option value="Б1.В">Б1.В (Формируемая)</option>
+          <option value="Б1.В.ДВ">Б1.В.ДВ (По выбору)</option>
+          <option value="Б2">Б2 (Практики и НИР)</option>
+          <option value="Б3">Б3 (ГИА / ВКР)</option>
+        </select>
+      </label>
+      <input type="text" id="search-input" class="search-input" placeholder="Поиск по названию, коду, ОК/ПК...">
+    </div>
+
+    <div class="toolbar-group">
+      <label class="toolbar-label">Сем:
+        <button id="btn-sem-minus" class="btn btn-icon">−</button>
+        <span id="sem-count-display">8</span>
+        <button id="btn-sem-plus" class="btn btn-icon">+</button>
+      </label>
+      <label class="toolbar-label">Масштаб:
+        <input type="range" id="zet-scale" min="18" max="55" value="28">
+      </label>
+      <label class="toolbar-label">Высота:
+        <select id="height-mode" class="toolbar-select">
+          <option value="zet">По ЗЕТ</option>
+          <option value="auto">По тексту</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="toolbar-group">
+      <button id="btn-load-file" class="btn btn-outline">📂 Открыть PLX / JSON</button>
+      <input type="file" id="file-input" accept=".plx,.xml,.json" hidden>
+      <button id="btn-reset-plan" class="btn btn-outline">🗑 Сбросить</button>
+      <button id="btn-save-json" class="btn btn-outline">💾 Сохранить JSON</button>
+      <button id="btn-export-xlsx" class="btn btn-success">📊 Экспорт CSV</button>
+      <button id="btn-export-visual-xlsx" class="btn btn-primary">🎨 Визуальный XLSX</button>
+    </div>
+  </header>
+
+  <div id="global-summary" class="summary-bar"></div>
+
+  <div id="empty-plan-banner" class="empty-banner">
+    Учебный план пока пуст. Загрузите готовый файл через <b>«📂 Открыть PLX / JSON»</b> или добавьте дисциплину кнопкой <b>«+ Дисциплина»</b>.
+  </div>
+
+  <main class="board-wrapper">
+    <div id="board-canvas" class="board-canvas">
+      <svg id="arrows-svg" class="arrows-svg"></svg>
+      <div id="semesters-container" class="semesters-container"></div>
+    </div>
+  </main>
+
+  <div id="hover-tooltip" class="hover-tooltip hidden"></div>
+
+    <div id="discipline-modal" class="modal-backdrop hidden">
+    <div class="modal-window">
+      <div class="modal-header">
+        <h3 id="modal-title">Редактировать дисциплину</h3>
+        <button id="btn-close-modal" class="btn-close">×</button>
+      </div>
+
+      <form id="discipline-form" class="modal-form">
+        <input type="hidden" id="field-id">
+
+        <div class="form-row">
+          <label class="form-col flex-2">Название дисциплины *
+            <input type="text" id="field-title" list="existing-titles-list" required autocomplete="off">
+            <datalist id="existing-titles-list"></datalist>
+          </label>
+          <label class="form-col flex-1">Индекс по плану
+            <input type="text" id="field-code" placeholder="Б1.О.01">
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label class="form-col">Семестр *
+            <select id="field-semester"></select>
+          </label>
+          <label class="form-col">Число ЗЕТ (высота) *
+            <input type="number" id="field-zet" min="0" max="30" step="0.5" value="3" required>
+          </label>
+          <label class="form-col">Длительность (нед./дн.)
+            <input type="text" id="field-duration" placeholder="2 нед.">
+          </label>
+        </div>
+
+        <div class="form-row">
+          <div class="form-col">
+            <span>Виды контроля (5 видов — можно выбрать несколько)</span>
+            <div class="controls-checkbox-group" id="field-controls-group">
+              <label><input type="checkbox" name="ctrl_type" value="exam"> Экзамен</label>
+              <label><input type="checkbox" name="ctrl_type" value="credit"> Зачёт</label>
+              <label><input type="checkbox" name="ctrl_type" value="diff_credit"> Зачёт с оц.</label>
+              <label><input type="checkbox" name="ctrl_type" value="kp"> КП</label>
+              <label><input type="checkbox" name="ctrl_type" value="kr"> КР</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-col">
+            <span>Часы по видам работ (7 видов)</span>
+            <div class="hours-7-grid">
+              <label class="form-col">Лекции <input type="number" id="field-h-lek" min="0" step="1" value="0"></label>
+              <label class="form-col">Лабы <input type="number" id="field-h-lab" min="0" step="1" value="0"></label>
+              <label class="form-col">Практики <input type="number" id="field-h-pr" min="0" step="1" value="0"></label>
+              <label class="form-col">КСР <input type="number" id="field-h-ksr" min="0" step="1" value="0"></label>
+              <label class="form-col">КРП <input type="number" id="field-h-krp" min="0" step="1" value="0"></label>
+              <label class="form-col">СР <input type="number" id="field-h-sr" min="0" step="1" value="0"></label>
+              <label class="form-col">Контроль <input type="number" id="field-h-ctrl" min="0" step="1" value="0"></label>
+            </div>
+            <div id="hours-check-hint" class="hours-hint"></div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label class="form-col">Цвет ячейки
+            <input type="color" id="field-color" value="#dbeafe">
+          </label>
+          <label class="form-col flex-2" style="justify-content:center;">
+            <span style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-top:16px;color:var(--text-main);">
+              <input type="checkbox" id="field-is-ftd"> Факультатив (ФТД — не учитывать в общей сумме ЗЕТ)
+            </span>
+          </label>
+        </div>
+        
+        <div class="form-row">
+          <label class="form-col">Закреплённая кафедра
+            <input type="text" id="field-department">
+          </label>
+          <label class="form-col">Компетенции (коды)
+            <input type="text" id="field-competencies" placeholder="УК-1, ОПК-2">
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label class="form-col">Индикаторы компетенций
+            <input type="text" id="field-indicators" placeholder="УК-1.1, УК-1.2">
+          </label>
+          <label class="form-col">Альтернативные дисциплины ДВ (через «;»)
+            <input type="text" id="field-alternatives">
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label class="form-col">Примечания / аннотация
+            <textarea id="field-notes" rows="2"></textarea>
+          </label>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="btn-delete-discipline" class="btn btn-danger hidden">🗑 Удалить</button>
+          <div class="modal-footer-right">
+            <button type="button" id="btn-cancel-modal" class="btn btn-outline">Отмена</button>
+            <button type="submit" class="btn btn-primary">Сохранить</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="exceljs.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
